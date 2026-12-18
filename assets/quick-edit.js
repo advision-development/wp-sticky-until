@@ -1,5 +1,6 @@
 /**
- * Sticky Until: fills the Quick Edit fields from the row's "Sticky" column.
+ * Sticky Until: fills the Quick Edit fields from the row's "Sticky" column, and shows them only
+ * while the post is set to sticky.
  */
 ( function ( $ ) {
 	'use strict';
@@ -9,6 +10,16 @@
 	}
 
 	var original = window.inlineEditPost.edit;
+
+	// The sticky checkbox: WordPress's "Make this post sticky" for posts, the plugin's own for other types.
+	function stickyBox( $box ) {
+		var $own = $box.find( '.sticky-until-sticky' );
+		return $own.length ? $own : $box.closest( '.inline-edit-row' ).find( 'input[name="sticky"]' );
+	}
+
+	function showFields( $box ) {
+		$box.find( '.sticky-until-fields' ).toggle( stickyBox( $box ).is( ':checked' ) );
+	}
 
 	function showRows( $box ) {
 		var mode = $box.find( '.sticky-until-mode' ).val();
@@ -50,7 +61,15 @@
 		$box.find( '.sticky-until-hours' ).val( $data.data( 'hours' ) || '' );
 		$box.find( '.sticky-until-time' ).val( $data.data( 'time' ) || '' );
 		showRows( $box );
+		showFields( $box );
 	};
+
+	$( document ).on( 'change', '.inline-edit-row input[name="sticky"], .sticky-until-sticky', function () {
+		var $box = $( this ).closest( '.inline-edit-row' ).find( '.sticky-until-quick-edit' );
+		if ( $box.length ) {
+			showFields( $box );
+		}
+	} );
 
 	$( document ).on( 'change', '.sticky-until-mode', function () {
 		var $box = $( this ).closest( '.sticky-until-quick-edit' );

@@ -148,6 +148,7 @@ final class Sticky_Until_List_Table {
 					</label>
 					<br class="clear" />
 				<?php endif; ?>
+				<div class="sticky-until-fields">
 				<label class="inline-edit-group">
 					<span class="title"><?php esc_html_e( 'Unstick', 'sticky-until' ); ?></span>
 					<select name="sticky_until[mode]" class="sticky-until-mode">
@@ -169,10 +170,11 @@ final class Sticky_Until_List_Table {
 				<p class="description sticky-until-note">
 					<?php
 					echo 'post' === $post_type
-						? esc_html__( 'Applies when “Make this post sticky” is checked. The clock starts when the post is published.', 'sticky-until' )
+						? esc_html__( 'The clock starts when the post is published.', 'sticky-until' )
 						: esc_html__( 'The clock starts when the item is published.', 'sticky-until' );
 					?>
 				</p>
+				</div>
 			</div>
 		</fieldset>
 		<?php
