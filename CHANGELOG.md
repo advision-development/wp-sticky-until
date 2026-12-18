@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (2026-12-18)
+
+- Fix: the first time **Settings → Sticky Until** was saved on a site, it reported "Array" is not a number of hours / not a 24-hour time, and dropped the hour and time shortcuts. WordPress checks a brand-new setting twice, and the second check received the already-cleaned lists.
+
 ## 0.2.0 (2026-12-18)
 
 - Updates from GitHub releases. WordPress now shows new Sticky Until releases on the Plugins and Updates screens like any other plugin, with **View details** release notes and a **Check for updates** link under the plugin's description.

@@ -353,6 +353,20 @@ same( 'settings: unknown types dropped', array( 'post' ), $clean['post_types'] )
 same( 'settings: hours cleaned', array( 6, 24 ), $clean['hours'] );
 same( 'settings: times cleaned', array( '08:30', '23:59' ), $clean['times'] );
 
+// The first save on a site: update_option() sanitizes, finds no option, and add_option()
+// sanitizes the already clean value again.
+global $wp_settings_errors;
+Sticky_Until_Settings::register_setting(); // admin_init does not run under wp-cli.
+$saved = get_option( Sticky_Until_Settings::OPTION );
+delete_option( Sticky_Until_Settings::OPTION );
+$wp_settings_errors = array();
+update_option( Sticky_Until_Settings::OPTION, array( 'post_types' => array( 'post', 'news' ), 'hours' => '6, 12, 18, 24', 'times' => '23:00, 23:59' ) );
+same( 'first save: no errors', array(), get_settings_errors( Sticky_Until_Settings::OPTION ) );
+same( 'first save: stored', array( 'post_types' => array( 'post', 'news' ), 'hours' => array( 6, 12, 18, 24 ), 'times' => array( '23:00', '23:59' ) ), get_option( Sticky_Until_Settings::OPTION ) );
+same( 'sanitize twice changes nothing', $clean, Sticky_Until_Settings::sanitize( $clean ) );
+$wp_settings_errors = array();
+update_option( Sticky_Until_Settings::OPTION, $saved );
+
 // --------------------------------------------------------------- Updates from GitHub.
 
 require __DIR__ . '/updater.inc.php';

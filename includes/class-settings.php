@@ -98,7 +98,7 @@ final class Sticky_Until_Settings {
 		$types = array_values( array_intersect( $types, array_keys( self::candidate_types() ) ) );
 
 		$hours = array();
-		foreach ( preg_split( '/[\s,]+/', isset( $input['hours'] ) ? (string) $input['hours'] : '', -1, PREG_SPLIT_NO_EMPTY ) as $value ) {
+		foreach ( self::items( isset( $input['hours'] ) ? $input['hours'] : '' ) as $value ) {
 			$rule = Sticky_Until_Rule::sanitize(
 				array(
 					'mode'  => 'hours',
@@ -113,7 +113,7 @@ final class Sticky_Until_Settings {
 		}
 
 		$times = array();
-		foreach ( preg_split( '/[\s,]+/', isset( $input['times'] ) ? (string) $input['times'] : '', -1, PREG_SPLIT_NO_EMPTY ) as $value ) {
+		foreach ( self::items( isset( $input['times'] ) ? $input['times'] : '' ) as $value ) {
 			$rule = Sticky_Until_Rule::sanitize(
 				array(
 					'mode' => 'time',
@@ -137,6 +137,23 @@ final class Sticky_Until_Settings {
 			'hours'      => $hours,
 			'times'      => $times,
 		);
+	}
+
+	/**
+	 * The entries of a list setting: typed text ("6, 12 18") from the form, or a list.
+	 *
+	 * A list arrives on a site's first save: update_option() sanitizes, finds no stored option,
+	 * and hands the already clean value to add_option(), which sanitizes it again.
+	 *
+	 * @param mixed $value Text or list.
+	 * @return string[]
+	 */
+	private static function items( $value ) {
+		if ( is_array( $value ) ) {
+			return array_map( 'strval', array_filter( $value, 'is_scalar' ) );
+		}
+
+		return preg_split( '/[\s,]+/', is_scalar( $value ) ? (string) $value : '', -1, PREG_SPLIT_NO_EMPTY );
 	}
 
 	/**
