@@ -1,0 +1,45 @@
+# A throwaway WordPress for testing the plugin: http://localhost:8095 (admin / admin).
+#   docker compose -f dev/docker-compose.yml up -d && dev/setup.sh
+#   docker compose -f dev/docker-compose.yml down -v     # remove it all
+name: sticky-until-dev
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp
+      MARIADB_ROOT_PASSWORD: root
+    volumes: [db:/var/lib/mysql]
+
+  wp:
+    image: wordpress:latest
+    depends_on: [db]
+    ports: ["8095:80"]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+    volumes:
+      - html:/var/www/html
+      - ..:/var/www/html/wp-content/plugins/sticky-until:ro
+
+  cli:
+    image: wordpress:cli
+    profiles: [cli]
+    user: "33:33"
+    depends_on: [db]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+    volumes:
+      - html:/var/www/html
+      - ..:/var/www/html/wp-content/plugins/sticky-until:ro
+
+volumes:
+  db:
+  html:
