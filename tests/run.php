@@ -353,6 +353,10 @@ same( 'settings: unknown types dropped', array( 'post' ), $clean['post_types'] )
 same( 'settings: hours cleaned', array( 6, 24 ), $clean['hours'] );
 same( 'settings: times cleaned', array( '08:30', '23:59' ), $clean['times'] );
 
+// --------------------------------------------------------------- Updates from GitHub.
+
+require __DIR__ . '/updater.inc.php';
+
 // --------------------------------------------------------------- Clean up.
 
 foreach ( $GLOBALS['su_made'] as $id ) {

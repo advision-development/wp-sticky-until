@@ -1,0 +1,75 @@
+# Publish a release when a vX.Y.Z tag is pushed:
+#   bin/bump.sh 0.3.0 && edit CHANGELOG.md && git commit -am "Release 0.3.0" && git push
+#   git tag v0.3.0 && git push origin v0.3.0
+#
+# Every site running Sticky Until with auto-updates on installs what this publishes, so the
+# build refuses unless the tag is on main, the versions agree, the changelog has an entry, and
+# the tests pass. The build job runs read-only; only the publish job can write, and it runs no
+# code from the repository.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag is a version, on main, and matches the plugin
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          echo "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Tag $tag is not vX.Y.Z"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$tag is not on main"; exit 1; }
+          header=$(sed -n 's/^ \* Version: *//p' sticky-until.php)
+          constant=$(sed -n "s/.*'STICKY_UNTIL_VERSION', '\([^']*\)'.*/\1/p" sticky-until.php)
+          [ "$header" = "$version" ] || { echo "::error::Plugin header says $header, tag says $version"; exit 1; }
+          [ "$constant" = "$version" ] || { echo "::error::STICKY_UNTIL_VERSION is $constant, tag says $version"; exit 1; }
+          awk -v v="$version" '$0 ~ "^## " v "( |$)" {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed '/./,$!d' > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no entry for $version"; exit 1; }
+          cat notes.md
+
+      - name: Lint on PHP 7.4 and 8.4
+        run: bin/check.sh
+
+      - name: Integration tests
+        run: bin/test.sh
+
+      - name: Build
+        run: bin/build-zip.sh && mv notes.md dist/
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # Add required reviewers to this environment (Settings → Environments → release) to make
+    # every release wait for a maintainer's approval.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 \
+            --title "${GITHUB_REF_NAME#v}" --notes-file dist/notes.md --verify-tag

@@ -1,0 +1,42 @@
+# A second throwaway WordPress for dev/e2e/update.sh: the plugin is installed from its zip,
+# not mounted, so WordPress can update it. http://localhost:8096 (admin / admin).
+name: sticky-until-e2e
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wp
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp
+      MARIADB_ROOT_PASSWORD: root
+
+  wp:
+    image: wordpress:latest
+    depends_on: [db]
+    ports: ["8096:80"]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+    volumes:
+      - html:/var/www/html
+      - ../..:/src:ro
+
+  cli:
+    image: wordpress:cli
+    profiles: [cli]
+    user: "33:33"
+    depends_on: [db]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wp
+    volumes:
+      - html:/var/www/html
+      - ../..:/src:ro
+
+volumes:
+  html:

@@ -38,6 +38,18 @@ When what is sticky changes, the plugin clears the WP Engine page cache once at 
 
 WP-Cron runs when the site gets uncached traffic. On a site with `DISABLE_WP_CRON`, make sure a real cron calls `wp-cron.php` at least every few minutes.
 
+## Updates
+
+Sticky Until updates itself from this repository's [GitHub releases](https://github.com/advision-development/wp-sticky-until/releases), like a plugin from wordpress.org:
+
+- New releases show on **Plugins** and **Dashboard → Updates**, with **update now** and **View details** (the release notes). `wp plugin update sticky-until` works too.
+- **Enable auto-updates** on the Plugins screen turns on unattended updates for this site; WordPress then installs new releases on its own, during its twice-daily update check. It is off until someone turns it on, and stays per site.
+- **Check for updates**, under the plugin's description, asks GitHub straight away instead of waiting for WordPress's next check, and says what it found.
+
+The site asks GitHub at most every 6 hours (every hour after a failed check), since GitHub allows 60 anonymous requests an hour per server address. It installs only `sticky-until-X.Y.Z.zip` from a published, non-prerelease `vX.Y.Z` release of this repository, newer than what is installed; any other download address is refused. Sites with `DISALLOW_FILE_MODS` or `AUTOMATIC_UPDATER_DISABLED` get no updates or no unattended ones, as WordPress decides.
+
+The first install of 0.2.0 or later is by hand (the zip from the release); 0.1.0 did not know how to update itself.
+
 ## For developers
 
 Filters:
@@ -70,6 +82,21 @@ cd dev/ui && npm install && node ui.mjs     # browser tests: block editor, class
 docker compose -f dev/docker-compose.yml down -v
 ```
 
-`bin/build-zip.sh` makes `sticky-until-<version>.zip` for **Plugins → Add New → Upload** or `wp plugin install <zip>`.
+- `bin/check.sh` lints every PHP file on PHP 7.4 and 8.4, and `bin/test.sh` starts the dev stack and runs the integration tests. CI runs both on every push and pull request.
+- `dev/e2e/update.sh` checks updating for real, on a second WordPress at http://localhost:8096: it installs the current build, serves a fake 9.9.9 release in place of GitHub, and checks that WordPress offers it, leaves it alone while auto-updates are off, installs it once they are on (and keeps the plugin active), and updates it by hand. `--down` removes that site afterwards.
+- `bin/build-zip.sh` makes `dist/sticky-until-<version>.zip` and its `.sha256`, for **Plugins → Add New → Upload** or `wp plugin install <zip>`.
 
 Requires WordPress 6.6 and PHP 7.4 or later. No build step: the editor script is plain JavaScript.
+
+## Releasing
+
+```sh
+bin/bump.sh 0.3.0           # sets the version in the plugin header and STICKY_UNTIL_VERSION, adds a CHANGELOG.md heading
+# write the CHANGELOG.md entry: it becomes the release notes and the "View details" text
+git commit -am "Release 0.3.0" && git push
+git tag v0.3.0 && git push origin v0.3.0
+```
+
+The tag starts `.github/workflows/release.yml`. It refuses unless the tag is `vX.Y.Z` on `main`, the plugin header and `STICKY_UNTIL_VERSION` both say X.Y.Z, and CHANGELOG.md has an entry for it; then it lints, runs the integration tests, builds the zip and checksum, and publishes the release. Sites see it within 6 hours (sooner with **Check for updates**), and sites with auto-updates on install it at WordPress's next update run.
+
+Every site with auto-updates on installs whatever is released, so a release is a deploy. Two repository settings make that safer, and both are the owner's call: a tag ruleset that lets only maintainers push `v*` tags, and required reviewers on the `release` environment (**Settings → Environments**), so publishing waits for an approval.
