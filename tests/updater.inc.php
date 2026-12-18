@@ -128,6 +128,38 @@ $offer = Sticky_Until_Updater::offer( false, array(), $file );
 same( 'offer: up to date reports the installed version', STICKY_UNTIL_VERSION, $offer['version'] ?? null );
 check( 'offer: up to date has no package', ! isset( $offer['package'] ) );
 
+// Another updater answering for every github.com plugin, as Author Bio 1.7.1 does.
+$rogue = array( 'version' => '1.7.1', 'package' => 'https://github.com/advision-development/author-bio/releases/download/v1.7.1/author-bio-1.7.1.zip' );
+$GLOBALS['su_http']['github'] = array( 500, '' );
+Sticky_Until_Updater::release( true );
+same( 'offer: another updater\'s answer not passed on when GitHub fails', false, Sticky_Until_Updater::offer( $rogue, array(), $file ) );
+$GLOBALS['su_http']['github'] = array( 200, su_release_json( $next ) );
+Sticky_Until_Updater::release( true );
+same( 'offer: replaces another updater\'s answer', $next, Sticky_Until_Updater::offer( $rogue, array(), $file )['version'] ?? null );
+
+$poisoned = (object) array( 'response' => array( $file => (object) array( 'new_version' => '1.7.1', 'package' => $rogue['package'] ), 'other/other.php' => (object) array( 'package' => 'x' ) ) );
+$poisoned = Sticky_Until_Updater::guard( $poisoned );
+check( 'guard: foreign offer dropped', ! isset( $poisoned->response[ $file ] ) );
+check( 'guard: other plugins untouched', isset( $poisoned->response['other/other.php'] ) );
+$own = (object) array( 'response' => array( $file => (object) array( 'new_version' => $next, 'package' => "https://github.com/advision-development/wp-sticky-until/releases/download/v$next/sticky-until-$next.zip" ) ) );
+check( 'guard: own offer kept', isset( Sticky_Until_Updater::guard( $own )->response[ $file ] ) );
+check( 'download: foreign zip refused', is_wp_error( Sticky_Until_Updater::refuse_foreign_package( false, $rogue['package'], null, array( 'plugin' => $file ) ) ) );
+same( 'download: own zip allowed', false, Sticky_Until_Updater::refuse_foreign_package( false, "https://github.com/advision-development/wp-sticky-until/releases/download/v$next/sticky-until-$next.zip", null, array( 'plugin' => $file ) ) );
+same( 'download: other plugins untouched', false, Sticky_Until_Updater::refuse_foreign_package( false, $rogue['package'], null, array( 'plugin' => 'author-bio/author-bio.php' ) ) );
+check( 'own package: mismatched versions refused', ! Sticky_Until_Updater::is_own_package( 'https://github.com/advision-development/wp-sticky-until/releases/download/v1.0.0/sticky-until-2.0.0.zip' ) );
+
+// A rogue github.com updater registered the usual way, through WordPress's whole update check.
+$rogue_filter = function ( $update, $data, $plugin_file ) use ( $rogue ) {
+	return $rogue;
+};
+add_filter( 'update_plugins_github.com', $rogue_filter, 10, 3 );
+delete_site_transient( Sticky_Until_Updater::CACHE );
+delete_site_transient( 'update_plugins' );
+wp_update_plugins();
+$updates = get_site_transient( 'update_plugins' );
+same( 'with a rogue updater: still offers its own release', $next, $updates->response[ $file ]->new_version ?? null );
+remove_filter( 'update_plugins_github.com', $rogue_filter, 10 );
+
 // The whole of wp_update_plugins(), as WordPress runs it twice a day.
 $GLOBALS['su_http']['github'] = array( 200, su_release_json( $next ) );
 delete_site_transient( Sticky_Until_Updater::CACHE );

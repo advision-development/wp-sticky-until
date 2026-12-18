@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3 (2026-12-18)
+
+- Fix: on list tables where every other column has a fixed width (AIOSEO's, categories, tags, date…), the **Sticky** column left the title column no width at all. The column is gone; the title says when instead, where WordPress already writes "— Sticky": "— Sticky until today, 11:00 pm".
+- Fix: another plugin's updater could offer its own zip as a Sticky Until update. Author Bio 1.7.1 answers WordPress's GitHub update question for every plugin, so production showed Sticky Until "1.7.1". Sticky Until now has the last word about itself, drops any offer that is not one of its own release zips, and refuses to download anything else as itself.
+
 ## 0.2.2 (2026-12-18)
 
 - Quick Edit shows the **Unstick** choices only while the post is set to sticky: after **Make this post sticky** is checked for posts, or the **Sticky** box for other post types. Unchecking hides them again.

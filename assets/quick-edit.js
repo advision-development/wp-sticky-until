@@ -1,5 +1,5 @@
 /**
- * Sticky Until: fills the Quick Edit fields from the row's "Sticky" column, and shows them only
+ * Sticky Until: fills the Quick Edit fields from the values each row carries, and shows them only
  * while the post is set to sticky.
  */
 ( function ( $ ) {

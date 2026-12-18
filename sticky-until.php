@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Sticky Until
  * Description:       Make a post sticky for a number of hours, or until a time of day, and it unsticks itself. Set it in the post editor (block or classic), in Quick Edit, or from the admin bar.
- * Version:           0.2.2
+ * Version:           0.2.3
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Advision Development
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'STICKY_UNTIL_VERSION', '0.2.2' );
+define( 'STICKY_UNTIL_VERSION', '0.2.3' );
 define( 'STICKY_UNTIL_FILE', __FILE__ );
 define( 'STICKY_UNTIL_DIR', plugin_dir_path( __FILE__ ) );
 define( 'STICKY_UNTIL_URL', plugin_dir_url( __FILE__ ) );

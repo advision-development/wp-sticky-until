@@ -11,7 +11,7 @@ A WordPress plugin that makes a post sticky for a number of hours, or until a ti
 
   The panel says when the post will unstick ("Unsticks today, 11:00 pm (in 9 h 12 min)").
 - **Classic editor:** posts built with Elementor, and types without the block editor, open in the classic editor. There the same choices are a **Sticky** row in the Publish box, next to Status and Visibility. For posts, its checkbox and WordPress's own "Stick this post to the front page" are the same setting.
-- **Posts list:** a **Sticky** column ("📌 Until today, 11:00 pm"), and the same choices in **Quick Edit**.
+- **Posts list:** after the title, where WordPress writes "— Sticky", it says when: "— Sticky until today, 11:00 pm". The same choices are in **Quick Edit**, shown once the post is set to sticky.
 - **Admin bar:** on a post's page and its edit screen, a menu with the current state and one-click choices: *Sticky for 6/12/18/24 hours*, *Sticky until 11:59 pm*, *Sticky with no end*, *Unstick now*.
 
 **The clock starts when the post is both sticky and published.** A draft set to "18 hours" the night before unsticks 18 hours after it goes out in the morning, not after it was written. A scheduled post starts its clock when it goes live. Saving the post again later does not restart the clock; choosing a new end does.

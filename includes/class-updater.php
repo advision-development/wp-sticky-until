@@ -54,7 +54,12 @@ class Sticky_Until_Updater {
 	 * @return void
 	 */
 	public static function register() {
-		add_filter( 'update_plugins_' . self::HOST, array( __CLASS__, 'offer' ), 10, 3 );
+		// Last, so this plugin's answer about itself is the one WordPress keeps. Other plugins with
+		// a github.com Update URI hook the same filter, and one that answers for every plugin
+		// (Author Bio 1.7.1 does) would otherwise offer its own zip as this plugin's update.
+		add_filter( 'update_plugins_' . self::HOST, array( __CLASS__, 'offer' ), PHP_INT_MAX, 3 );
+		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'guard' ) );
+		add_filter( 'upgrader_pre_download', array( __CLASS__, 'refuse_foreign_package' ), 10, 4 );
 		add_filter( 'plugins_api', array( __CLASS__, 'details' ), 10, 3 );
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'forget' ), 10, 2 );
 		add_filter( 'plugin_row_meta', array( __CLASS__, 'row_meta' ), 10, 2 );
@@ -93,8 +98,9 @@ class Sticky_Until_Updater {
 
 		$release = self::release();
 
+		// Never pass on what another filter answered for this plugin: it is not this repository's.
 		if ( empty( $release ) ) {
-			return $update;
+			return false;
 		}
 
 		$entry = self::entry( $release );
@@ -106,6 +112,57 @@ class Sticky_Until_Updater {
 		}
 
 		return $entry;
+	}
+
+	/**
+	 * Drop an offer for this plugin that would download anything but its own release zip.
+	 *
+	 * A second line behind offer(): an answer stored while this plugin was inactive, or written
+	 * by another plugin's updater, never reaches the Plugins screen or the upgrader.
+	 *
+	 * @param mixed $transient The update_plugins site transient.
+	 * @return mixed
+	 */
+	public static function guard( $transient ) {
+		$file = self::basename();
+
+		if ( is_object( $transient ) && isset( $transient->response[ $file ] ) ) {
+			$entry   = (object) $transient->response[ $file ];
+			$package = isset( $entry->package ) ? (string) $entry->package : '';
+
+			if ( ! self::is_own_package( $package ) ) {
+				unset( $transient->response[ $file ] );
+			}
+		}
+
+		return $transient;
+	}
+
+	/**
+	 * The last line: refuse to download anything but this repository's zip as this plugin.
+	 *
+	 * @param mixed       $reply      False to let WordPress download.
+	 * @param string      $package    The URL about to be downloaded.
+	 * @param WP_Upgrader $upgrader   Upgrader.
+	 * @param array       $hook_extra What is being upgraded.
+	 * @return mixed
+	 */
+	public static function refuse_foreign_package( $reply, $package, $upgrader = null, $hook_extra = array() ) {
+		if ( is_array( $hook_extra ) && isset( $hook_extra['plugin'] ) && self::basename() === $hook_extra['plugin'] && ! self::is_own_package( (string) $package ) ) {
+			return new WP_Error( 'sticky_until_foreign_package', __( 'Sticky Until refused an update that was not one of its own releases.', 'sticky-until' ) );
+		}
+		return $reply;
+	}
+
+	/**
+	 * Whether a URL is one of this repository's release zips:
+	 * https://github.com/advision-development/wp-sticky-until/releases/download/vX.Y.Z/sticky-until-X.Y.Z.zip
+	 *
+	 * @param string $url URL.
+	 * @return bool
+	 */
+	public static function is_own_package( $url ) {
+		return (bool) preg_match( '~^' . preg_quote( self::repo_url(), '~' ) . '/releases/download/v([0-9]+(?:\.[0-9]+){0,2})/' . self::SLUG . '-\1\.zip$~', (string) $url );
 	}
 
 	/**

@@ -233,9 +233,12 @@ check( 'quick edit: time row hidden', ! ( await box.locator( '.sticky-until-time
 await box.locator( '.sticky-until-hours' ).fill( '12' );
 await page.locator( `#edit-${ postId }` ).screenshot( { path: path.join( shots, 'quick-edit.png' ) } );
 await page.locator( `#edit-${ postId } button.save` ).click();
-await page.locator( `#post-${ postId } .sticky-until-state` ).waitFor( { timeout: 15000 } );
-const cell = await page.locator( `#post-${ postId } .column-sticky_until` ).textContent();
-check( 'column after quick edit', /Until (today|\w{3} \w{3} \d+), /.test( cell ), cell );
+await page.locator( `#post-${ postId } .post-state:has-text("Sticky until")` ).waitFor( { timeout: 15000 } );
+const cell = await page.locator( `#post-${ postId } .column-title .post-state` ).allTextContents();
+check( 'title says until when after quick edit', cell.some( t => /^Sticky until (today|\w{3} \w{3} \d+), /.test( t ) ), JSON.stringify( cell ) );
+check( 'no visible Sticky column', ! ( await page.locator( 'th#sticky_until' ).isVisible() ) );
+const titleWidth = ( await page.locator( 'th#title' ).boundingBox() ).width;
+check( 'title column keeps its width', titleWidth > 150, String( titleWidth ) );
 m = meta( postId );
 check( 'quick edit saved 12 h', m.sticky && Math.abs( m.until - ( m.now + 12 * 3600 ) ) < 30, JSON.stringify( m ) );
 

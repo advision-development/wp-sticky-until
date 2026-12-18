@@ -61,6 +61,10 @@ add_filter( 'pre_http_request', function ( $pre, $args, $url ) {
 	}
 	return $pre;
 }, 10, 3 );
+// Another plugin's updater that answers for every github.com plugin, as Author Bio 1.7.1 does.
+add_filter( 'update_plugins_github.com', function () {
+	return array( 'version' => '1.7.1', 'package' => 'https://github.com/advision-development/author-bio/releases/download/v1.7.1/author-bio-1.7.1.zip' );
+}, 10, 3 );
 add_filter( 'auto_update_core', '__return_false' );
 add_filter( 'auto_update_theme', '__return_false' );
 add_filter( 'auto_update_translation', '__return_false' );
@@ -78,7 +82,7 @@ fresh() {
 
 fresh
 expect "installed from the zip" "$version" "$(installed)"
-expect "update offered" "9.9.9" "$(wp plugin list --name=sticky-until --field=update_version)"
+expect "update offered, despite another plugin's updater" "9.9.9" "$(wp plugin list --name=sticky-until --field=update_version)"
 
 wp plugin auto-updates disable sticky-until >/dev/null 2>&1 || true
 wp eval 'define( "DOING_CRON", true ); delete_option( "auto_updater.lock" ); wp_maybe_auto_update();'

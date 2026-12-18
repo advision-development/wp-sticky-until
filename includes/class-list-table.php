@@ -38,30 +38,85 @@ final class Sticky_Until_List_Table {
 	public static function add_hooks() {
 		foreach ( Sticky_Until_Settings::post_types() as $type ) {
 			add_filter( "manage_{$type}_posts_columns", array( __CLASS__, 'columns' ) );
-			add_action( "manage_{$type}_posts_custom_column", array( __CLASS__, 'cell' ), 10, 2 );
 		}
+		add_filter( 'hidden_columns', array( __CLASS__, 'hide_column' ), 10, 2 );
+		add_filter( 'display_post_states', array( __CLASS__, 'post_state' ), 10, 2 );
+		add_action( 'add_inline_data', array( __CLASS__, 'inline_data' ) );
 		add_action( 'quick_edit_custom_box', array( __CLASS__, 'quick_edit' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 	}
 
 	/**
-	 * Add the column after the title.
+	 * Register a column that is never shown.
+	 *
+	 * WordPress prints Quick Edit's extra fields only for registered columns, so one is needed.
+	 * A visible column cost the title its width: on list tables where every other column has a
+	 * fixed width (AIOSEO's, categories, tags, date…) the title gets what is left, which was
+	 * nothing. So this column has no title (Screen Options skips untitled columns), is always
+	 * hidden, and the state is shown in the title as WordPress shows "Sticky" itself.
 	 *
 	 * @param string[] $columns Columns.
 	 * @return string[]
 	 */
 	public static function columns( $columns ) {
-		$out = array();
-		foreach ( $columns as $key => $label ) {
-			$out[ $key ] = $label;
-			if ( 'title' === $key ) {
-				$out[ self::COLUMN ] = __( 'Sticky', 'sticky-until' );
-			}
+		$columns[ self::COLUMN ] = '';
+		return $columns;
+	}
+
+	/**
+	 * Keep the column hidden for everyone, whatever their Screen Options say.
+	 *
+	 * @param string[]  $hidden Hidden column keys.
+	 * @param WP_Screen $screen Screen.
+	 * @return string[]
+	 */
+	public static function hide_column( $hidden, $screen ) {
+		if ( $screen instanceof WP_Screen && 'edit' === $screen->base && Sticky_Until_Settings::enabled( $screen->post_type ) ) {
+			$hidden   = (array) $hidden;
+			$hidden[] = self::COLUMN;
 		}
-		if ( ! isset( $out[ self::COLUMN ] ) ) {
-			$out[ self::COLUMN ] = __( 'Sticky', 'sticky-until' );
+		return $hidden;
+	}
+
+	/**
+	 * "— Sticky until today, 11:00 pm" after the title, in place of WordPress's "— Sticky".
+	 *
+	 * @param string[] $states Post states.
+	 * @param WP_Post  $post   Post.
+	 * @return string[]
+	 */
+	public static function post_state( $states, $post ) {
+		if ( ! $post instanceof WP_Post || ! Sticky_Until_Settings::enabled( $post->post_type ) ) {
+			return $states;
 		}
-		return $out;
+
+		$label = self::state_label( Sticky_Until::state( $post->ID ) );
+		if ( '' !== $label ) {
+			$states['sticky'] = esc_html( $label );
+		}
+		return $states;
+	}
+
+	/**
+	 * The state as a post-state label: "Sticky until today, 11:00 pm", "Sticky 18 hours once
+	 * published", "Sticky", or '' when not sticky.
+	 *
+	 * @param array $state From Sticky_Until::state().
+	 * @return string
+	 */
+	public static function state_label( array $state ) {
+		if ( ! $state['sticky'] ) {
+			return '';
+		}
+		if ( $state['until'] ) {
+			/* translators: %s: when the post unsticks. */
+			return sprintf( __( 'Sticky until %s', 'sticky-until' ), Sticky_Until_Rule::when( $state['until'] ) );
+		}
+		if ( $state['rule'] ) {
+			/* translators: %s: a rule in words, e.g. "18 hours" or "until 11:00 pm". */
+			return sprintf( __( 'Sticky %s once published', 'sticky-until' ), Sticky_Until_Rule::describe( $state['rule'] ) );
+		}
+		return _x( 'Sticky', 'post status', 'sticky-until' );
 	}
 
 	/**
@@ -86,21 +141,18 @@ final class Sticky_Until_List_Table {
 	}
 
 	/**
-	 * Print a cell, with the values Quick Edit reads.
+	 * The values Quick Edit reads, next to the ones WordPress keeps for it in each row.
 	 *
-	 * @param string $column  Column key.
-	 * @param int    $post_id Post id.
+	 * @param WP_Post $post Post.
 	 * @return void
 	 */
-	public static function cell( $column, $post_id ) {
-		if ( self::COLUMN !== $column ) {
+	public static function inline_data( $post ) {
+		if ( ! $post instanceof WP_Post || ! Sticky_Until_Settings::enabled( $post->post_type ) ) {
 			return;
 		}
 
-		$state = Sticky_Until::state( $post_id );
-		$text  = self::summary( $state );
-
-		echo $text ? '<span class="sticky-until-state">📌 ' . esc_html( $text ) . '</span>' : '<span aria-hidden="true">—</span>';
+		$post_id = $post->ID;
+		$state   = Sticky_Until::state( $post_id );
 
 		$mode = 'none';
 		if ( $state['until'] ) {
@@ -193,7 +245,7 @@ final class Sticky_Until_List_Table {
 		}
 
 		wp_enqueue_script( 'sticky-until-quick-edit', STICKY_UNTIL_URL . 'assets/quick-edit.js', array( 'jquery', 'inline-edit-post' ), STICKY_UNTIL_VERSION, true );
-		wp_add_inline_style( 'list-tables', '.column-' . self::COLUMN . '{width:12em}.sticky-until-quick-edit .inline-edit-group{display:block;margin:.3em 0}.sticky-until-quick-edit .sticky-until-note{clear:both}' );
+		wp_add_inline_style( 'list-tables', '.sticky-until-quick-edit .inline-edit-group{display:block;margin:.3em 0}.sticky-until-quick-edit .sticky-until-note{clear:both}' );
 	}
 
 	/**
