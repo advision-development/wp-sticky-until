@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Sticky Until
- * Description:       Make a post sticky for a number of hours, or until a time of day, and it unsticks itself. Set it in the post editor, in Quick Edit, or from the admin bar.
+ * Description:       Make a post sticky for a number of hours, or until a time of day, and it unsticks itself. Set it in the post editor (block or classic), in Quick Edit, or from the admin bar.
  * Version:           0.1.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
@@ -26,6 +26,7 @@ require_once STICKY_UNTIL_DIR . 'includes/class-settings.php';
 require_once STICKY_UNTIL_DIR . 'includes/class-sticky.php';
 require_once STICKY_UNTIL_DIR . 'includes/class-rest.php';
 require_once STICKY_UNTIL_DIR . 'includes/class-editor.php';
+require_once STICKY_UNTIL_DIR . 'includes/class-classic.php';
 require_once STICKY_UNTIL_DIR . 'includes/class-list-table.php';
 require_once STICKY_UNTIL_DIR . 'includes/class-admin-bar.php';
 
@@ -36,5 +37,6 @@ Sticky_Until::register();
 Sticky_Until_Settings::register();
 Sticky_Until_Rest::register();
 Sticky_Until_Editor::register();
+Sticky_Until_Classic::register();
 Sticky_Until_List_Table::register();
 Sticky_Until_Admin_Bar::register();

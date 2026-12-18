@@ -44,7 +44,7 @@ const page = await browser.newPage( { viewport: { width: 1440, height: 1000 } } 
 const errors = [];
 page.on( 'pageerror', ( e ) => errors.push( e.message ) );
 page.on( 'console', ( m ) => {
-	if ( m.type() === 'error' && ! /favicon|Failed to load resource/.test( m.text() ) ) {
+	if ( m.type() === 'error' && ! /favicon|Failed to load resource|Permissions policy violation: unload/.test( m.text() ) ) {
 		errors.push( m.text() );
 	}
 } );
@@ -133,6 +133,85 @@ await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
 await page.waitForTimeout( 2500 );
 m = meta( newsId );
 check( 'news sticky from editor', m.sticky && Math.abs( m.until - ( m.now + 5 * 3600 ) ) < 30, JSON.stringify( m ) );
+
+// ------------------------------------------------------------ Classic editor (as for Elementor-built posts).
+const classicId = wp( 'post', 'create', '--post_title=UI test classic', '--post_status=draft', '--post_author=2', '--porcelain' );
+wp( 'post', 'meta', 'update', classicId, '_dev_classic', '1' );
+await page.goto( `${ SITE }/wp-admin/post.php?post=${ classicId }&action=edit` );
+const crow = page.locator( '.misc-pub-sticky-until' );
+await crow.waitFor();
+check( 'classic: row says No', ( await crow.locator( '.sticky-until-display' ).textContent() ).trim() === 'No' );
+check( 'classic: fields closed', ! ( await page.locator( '#sticky-until-fields' ).isVisible() ) );
+await crow.locator( '.edit-sticky-until' ).click();
+await page.locator( '#sticky-until-fields' ).waitFor( { state: 'visible' } );
+check( 'classic: when hidden until sticky', ! ( await page.locator( '#sticky-until-mode' ).isVisible() ) );
+await page.locator( '#sticky-until-fields .sticky-until-sticky' ).check();
+check( 'classic: mirrors WordPress checkbox', await page.locator( '#sticky' ).isChecked() );
+check( 'classic: visibility label follows', ( await page.locator( '#post-visibility-display' ).textContent() ).trim() === 'Public, Sticky' );
+await page.locator( '#sticky-until-mode' ).selectOption( 'hours' );
+await page.locator( '#sticky-until-fields .sticky-until-preset[data-hours="18"]' ).click();
+check( 'classic: preset fills hours', ( await page.locator( '#sticky-until-hours' ).inputValue() ) === '18' );
+await page.locator( '#submitdiv' ).screenshot( { path: path.join( shots, 'classic-open.png' ) } );
+await page.locator( '#sticky-until-fields .save-sticky-until' ).click();
+const ctext = ( await crow.locator( '.sticky-until-display' ).textContent() ).trim();
+check( 'classic: OK shows pending text', ctext === '18 hours (on update)', ctext );
+await page.locator( '#publish' ).click();
+await page.waitForURL( /message=6/, { timeout: 30000 } );
+m = meta( classicId );
+check( 'classic: publish starts 18 h', m.sticky && Math.abs( m.until - ( m.now + 18 * 3600 ) ) < 30, JSON.stringify( m ) );
+const crow2 = page.locator( '.misc-pub-sticky-until' );
+check( 'classic: row shows until', /^Until /.test( ( await crow2.locator( '.sticky-until-display' ).textContent() ).trim() ) );
+await page.locator( '#submitdiv' ).screenshot( { path: path.join( shots, 'classic-running.png' ) } );
+// Update without touching it keeps the end.
+const kept = m.until;
+await page.locator( '#publish' ).click();
+await page.waitForURL( /message=1/, { timeout: 30000 } );
+m = meta( classicId );
+check( 'classic: plain update keeps the end', m.sticky && m.until === kept, JSON.stringify( m ) );
+// Change to a time.
+await page.locator( '.edit-sticky-until' ).click();
+check( 'classic: reopened on keep', ( await page.locator( '#sticky-until-mode' ).inputValue() ) === 'keep' );
+await page.locator( '#sticky-until-mode' ).selectOption( 'time' );
+await page.locator( '#sticky-until-time' ).fill( '23:00' );
+await page.locator( '#sticky-until-fields .save-sticky-until' ).click();
+await page.locator( '#publish' ).click();
+await page.waitForURL( /message=1/, { timeout: 30000 } );
+m = meta( classicId );
+const exp23 = Number( php( `echo Sticky_Until_Rule::resolve( array( 'mode' => 'time', 'time' => '23:00' ), time() );` ) );
+check( 'classic: time saved', Math.abs( m.until - exp23 ) < 5, JSON.stringify( m ) );
+// Cancel restores.
+await page.locator( '.edit-sticky-until' ).click();
+await page.locator( '#sticky-until-fields .sticky-until-sticky' ).uncheck();
+await page.locator( '#sticky-until-fields .cancel-sticky-until' ).click();
+check( 'classic: cancel restores WordPress checkbox', await page.locator( '#sticky' ).isChecked() );
+// Unstick.
+await page.locator( '.edit-sticky-until' ).click();
+await page.locator( '#sticky-until-fields .sticky-until-sticky' ).uncheck();
+await page.locator( '#sticky-until-fields .save-sticky-until' ).click();
+await page.locator( '#publish' ).click();
+await page.waitForURL( /message=1/, { timeout: 30000 } );
+m = meta( classicId );
+check( 'classic: unstick', ! m.sticky && m.until === 0, JSON.stringify( m ) );
+
+// Classic editor, custom type.
+const classicNews = wp( 'post', 'create', '--post_type=news', '--post_title=UI test classic news', '--post_status=publish', '--post_author=2', '--porcelain' );
+wp( 'post', 'meta', 'update', classicNews, '_dev_classic', '1' );
+await page.goto( `${ SITE }/wp-admin/post.php?post=${ classicNews }&action=edit` );
+await page.locator( '.edit-sticky-until' ).click();
+await page.locator( '#sticky-until-fields .sticky-until-sticky' ).check();
+await page.locator( '#sticky-until-mode' ).selectOption( 'hours' );
+await page.locator( '#sticky-until-hours' ).fill( '4' );
+await page.locator( '#sticky-until-fields .save-sticky-until' ).click();
+await page.locator( '#publish' ).click();
+await page.waitForURL( /message=1/, { timeout: 30000 } );
+m = meta( classicNews );
+check( 'classic news: sticky 4 h', m.sticky && Math.abs( m.until - ( m.now + 4 * 3600 ) ) < 30, JSON.stringify( m ) );
+const keptNews = m.until;
+await page.locator( '#publish' ).click();
+await page.waitForURL( /message=1/, { timeout: 30000 } );
+m = meta( classicNews );
+check( 'classic news: plain update keeps it sticky', m.sticky && m.until === keptNews, JSON.stringify( m ) );
+php( `foreach ( array( ${ classicId }, ${ classicNews } ) as $id ) wp_delete_post( $id, true );` );
 
 // ------------------------------------------------------------ Quick Edit.
 await page.goto( `${ SITE }/wp-admin/edit.php` );

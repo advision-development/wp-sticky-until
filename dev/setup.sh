@@ -15,6 +15,10 @@ docker compose exec -T wp sh -c 'mkdir -p /var/www/html/wp-content/mu-plugins &&
 add_action( 'init', function () {
 	register_post_type( 'news', array( 'public' => true, 'label' => 'News', 'show_in_rest' => true, 'supports' => array( 'title', 'editor' ) ) );
 } );
+// Posts with this meta open in the classic editor, as Elementor-built posts do.
+add_filter( 'use_block_editor_for_post', function ( $use, $post ) {
+	return get_post_meta( $post->ID, '_dev_classic', true ) ? false : $use;
+}, 10, 2 );
 P
 wp plugin activate sticky-until
 wp option update sticky_until_settings '{"post_types":["post","news"],"hours":[6,12,18,24],"times":["23:00","23:59"]}' --format=json
